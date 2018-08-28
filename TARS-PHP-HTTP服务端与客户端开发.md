@@ -337,11 +337,11 @@
 
   在 `src` 目录下新建目录 `servant`，然后执行 `cd scripts && ./tars2php.sh`，可以看到 `src/servant` 目录下面生成一个三级文件夹 `PHPTest/PHPServer/obj`，包含：
 
-  * classes文件夹 - 存放tars中的struct生成的文件
-  * tars文件夹 - 存放tars文件
-  * TestTafServiceServant.php - RPC客户端类文件
+    * classes文件夹 - 存放tars中的struct生成的文件
+    * tars文件夹 - 存放tars文件
+    * TestTafServiceServant.php - RPC客户端类文件
 
-  ![DevPHPTest2](https://raw.githubusercontent.com/tangramor/docker-tars/master/docs/images/DevPHPTest2.png)
+    ![DevPHPTest2](https://raw.githubusercontent.com/tangramor/docker-tars/master/docs/images/DevPHPTest2.png)
 
   修改 `src/controller/IndexController.php`：
 
@@ -665,7 +665,109 @@
 
 3. **使用Kong来实现TARS PHP HTTP服务网关**
 
-  ToDo
+  按照 [Kong Docker](https://hub.docker.com/_/kong/) 的说明，启动Kong的容器：
+
+  ```
+  # 使用PostgreSQL数据库
+  docker run -d --name kong-database \
+           -p 5432:5432 \
+           -e "POSTGRES_USER=kong" \
+           -e "POSTGRES_DB=kong" \
+           postgres:9.6
+
+  # 下面的命令运行一次即可，用于创建数据库与初始化数据
+  docker run --rm \
+    --link kong-database:kong-database \
+    -e "KONG_DATABASE=postgres" \
+    -e "KONG_PG_HOST=kong-database" \
+    -e "KONG_CASSANDRA_CONTACT_POINTS=kong-database" \
+    kong kong migrations up
+
+  # 启动Kong容器
+  docker run -d --name kong \
+    --link kong-database:kong-database \
+    -e "KONG_DATABASE=cassandra" \
+    -e "KONG_CASSANDRA_CONTACT_POINTS=kong-database" \
+    -e "KONG_PROXY_ACCESS_LOG=/dev/stdout" \
+    -e "KONG_ADMIN_ACCESS_LOG=/dev/stdout" \
+    -e "KONG_PROXY_ERROR_LOG=/dev/stderr" \
+    -e "KONG_ADMIN_ERROR_LOG=/dev/stderr" \
+    -e "KONG_ADMIN_LISTEN=0.0.0.0:8001" \
+    -e "KONG_ADMIN_LISTEN_SSL=0.0.0.0:8444" \
+    -p 8000:8000 \
+    -p 8443:8443 \
+    -p 8001:8001 \
+    -p 8444:8444 \
+    kong
+  ```
+
+  我们可以使用 `curl -i http://192.168.99.100:8001/`(Windows下Docker虚机的IP)或 `curl -i http://localhost:8001/`(Linux or Mac) 来检查Kong服务是否已可使用。注意 `8000`和`8443`是Kong用来接收API访问请求的端口（分别是HTTP和HTTPS协议）；`8001`和`8444` 是Kong的管理API所使用的端口（分别是HTTP和HTTPS协议），这两个端口不应该对外部网络开放。
+
+  下面我们创建一个Kong的服务（Service）：
+  
+  ```
+  curl -i -X POST \
+    --url http://192.168.99.100:8001/services/ \
+    --data 'name=tars-service' \
+    --data 'url=http://tars_mysql8/Index/'
+  ```
+
+  注意这里 `url` 里使用的 `tars_mysql8` 是我们一开始创建的TARS容器名称；我们把 `/Index/` 路径（Path）也写在 `url` 里面了，这样我们在后面请求服务时就不用再带上这个路径了。如果返回的信息一切正确，我们就可以为这个Service增加访问的路由（Route）：
+
+  ```
+  curl -i -X POST \
+    --url http://192.168.99.100:8001/services/tars-service/routes \
+    --data 'hosts[]=tars.net'
+  ```
+
+  这条路由命令的意思是，只要是访问域名为 `tars.net`，就将请求转发给我们增加的服务 `tars-service`。检查返回的信息，如果没有问题，我们就可以通过Kong来访问TARS PHP HTTP服务了：
+
+  ```
+  curl -i -d "user=admin&passwd=12345678" \
+    --url "http://192.168.99.100:8000/post1" \
+    --header 'Host: tars.net'
+  ```
+
+  我们使用Kong当然希望能使用它提供的服务鉴权功能，这里我们为 `tars-service` 服务安装key-auth插件（Plugin）：
+  
+  ```
+  curl -i -X POST \
+    --url http://192.168.99.100:8001/services/tars-service/plugins/ \
+    --data 'name=key-auth'
+  ```
+
+  使用下面的命令来检查一下key-auth是否生效，生效的话返回的结果会告诉我们 `401 Unauthorized`，消息体是 `"message": "No API key found in request"`。
+
+  ```
+  curl -i -X GET \
+    --url http://192.168.99.100:8000/ \
+    --header 'Host: tars.net'
+  ```
+
+  既然key-auth插件已生效，我们需要创建一个服务消费者（Consumer）来获取访问权限：
+
+  ```
+  curl -i -X POST \
+    --url http://192.168.99.100:8001/consumers/ \
+    --data "username=tester"
+  ```
+
+  返回结果如果没有问题，我们为消费者 `tester` 生成API Key （如果没有最后一行 --data 参数，key-auth插件会自动生成一个key）：
+
+  ```
+  curl -i -X POST \
+    --url http://192.168.99.100:8001/consumers/tester/key-auth/ \
+    --data 'key=ENTER_KEY_HERE'
+  ```
+
+  然后我们就可以使用消费者 `tester` 和它的API Key来访问我们的API了：
+
+  ```
+  curl -i -d "user=admin&passwd=12345678&username=tester" \
+    --url "http://192.168.99.100:8000/post1" \
+    --header 'Host: tars.net' \
+    --header 'apikey: ENTER_KEY_HERE'
+  ```
 
   ![DeployPHPTest7](https://raw.githubusercontent.com/tangramor/docker-tars/master/docs/images/DeployPHPTest7.png)
 
