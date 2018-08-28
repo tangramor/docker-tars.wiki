@@ -337,11 +337,11 @@
 
   在 `src` 目录下新建目录 `servant`，然后执行 `cd scripts && ./tars2php.sh`，可以看到 `src/servant` 目录下面生成一个三级文件夹 `PHPTest/PHPServer/obj`，包含：
 
-    * classes文件夹 - 存放tars中的struct生成的文件
-    * tars文件夹 - 存放tars文件
-    * TestTafServiceServant.php - RPC客户端类文件
+  * classes文件夹 - 存放tars中的struct生成的文件
+  * tars文件夹 - 存放tars文件
+  * TestTafServiceServant.php - RPC客户端类文件
 
-    ![DevPHPTest2](https://raw.githubusercontent.com/tangramor/docker-tars/master/docs/images/DevPHPTest2.png)
+  ![DevPHPTest2](https://raw.githubusercontent.com/tangramor/docker-tars/master/docs/images/DevPHPTest2.png)
 
   修改 `src/controller/IndexController.php`：
 
