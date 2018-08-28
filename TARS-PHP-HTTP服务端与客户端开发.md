@@ -268,6 +268,8 @@
 
   我们可以使用 `IndexController.php` 注释里的 curl 请求方式来测试相应的服务（当然要修改IP和端口）。
 
+  ![DeployPHPTest6](https://raw.githubusercontent.com/tangramor/docker-tars/master/docs/images/DeployPHPTest6.png)
+
 
 
 2. **开发TARS服务客户端**
@@ -665,5 +667,5 @@
 
   ToDo
 
+  ![DeployPHPTest7](https://raw.githubusercontent.com/tangramor/docker-tars/master/docs/images/DeployPHPTest7.png)
 
-  
