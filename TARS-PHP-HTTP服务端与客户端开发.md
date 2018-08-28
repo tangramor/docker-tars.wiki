@@ -233,6 +233,79 @@
   * `config` 为主调上报信息的存储实现类的配置信息，在实现类初始化时作为参数传入，默认对应swoole_table的size
 
 
+  运行 `docker exec -it tars_mysql8 bash` 进入容器 **tars_mysql8**，`cd /data/web/src` 进入工作目录。
+  
+  执行 `composer install` 加载依赖包；然后执行 `composer run-script deploy` 对项目进行打包，会在 `src` 目录下生成一个 .tgz 文件。
+
+
+  打开Tars平台网页，点击“运维管理” => “模板管理”，拷贝 `tars.tarsphp.default` 的内容，在它的 `<server>` 标签下添加 `protocolName=http`，使用这个内容新建一个模板 `tarsphphttp`：
+
+  ```
+  <tars>
+    <application>
+      ...
+      <client>
+        ...
+      </client>
+      <server>
+        ...
+        protocolName=http
+      </server>
+    </application>
+  </tars>
+  ```
+  ![DeployPHPTest4](https://raw.githubusercontent.com/tangramor/docker-tars/master/docs/images/DeployPHPTest4.png)
+
+
+  将打好的包发布到Tars平台，记得选择php方式，协议选择**非Tars**协议，模版使用刚刚新建的 `tarsphphttp`。
+
+  ![DeployPHPTest5](https://raw.githubusercontent.com/tangramor/docker-tars/master/docs/images/DeployPHPTest5.png)
+  
+  发布成功后，在系统里执行 `ps -ef` 会发现相关的进程。
+  
+  ![DeployPHPTest3](https://raw.githubusercontent.com/tangramor/docker-tars/master/docs/images/DeployPHPTest3.png)
+
+
+  我们可以使用 `IndexController.php` 注释里的 curl 请求方式来测试相应的服务（当然要修改IP和端口）。
+
+
+
+2. **开发TARS服务客户端**
+
+  因为TARS PHP的HTTP协议服务端，可以直接通过HTTP协议访问，所以不需要为它专门开发客户端。这里的TARS服务客户端开发，是指在TARS PHP的HTTP服务端，如果需要访问其它的TARS服务，怎么样创建对应的PHP客户端。
+
+  其实参考 [TARS CPP 服务端与客户端开发](https://github.com/tangramor/docker-tars/wiki/TARS-CPP--%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%B8%8E%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%BC%80%E5%8F%91) 和 [TARS PHP TCP服务端与客户端开发](https://github.com/tangramor/docker-tars/wiki/TARS-PHP-TCP%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%B8%8E%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%BC%80%E5%8F%91) 就可以知道如何做了，这里把官方的例子补全以方便理解。
+
+  首先，完成 [TARS PHP TCP服务端与客户端开发](https://github.com/tangramor/docker-tars/wiki/TARS-PHP-TCP%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%B8%8E%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%BC%80%E5%8F%91) 服务端的开发与部署，然后把该服务使用的 `test.tars` 文件复制到 `tars` 目录，然后再在 `tars` 目录下新建 `tarsclient.proto.php`：
+
+  ```
+  <?php
+  return array(
+      'appName' => 'PHPTest',
+      'serverName' => 'PHPServer',  //这个是PHP TCP服务端的服务名称
+      'objName' => 'obj',
+      'withServant' => false, //决定是服务端,还是客户端的自动生成
+      'tarsFiles' => array(
+          './test.tars'
+      ),
+      'dstPath' => '../src/servant',
+      'namespacePrefix' => 'HttpServer\servant',
+  );
+  ```
+
+  `withServant` 必须为false，因为我们这里是生成客户端代码；`dstPath` 指定到 `src` 目录下的 `servant`，tars2php 工具会自动在该路径创建目录及客户端文件；`namespacePrefix` 需要呼应我们在前面的 `composer.json` 里定义的 psr-4 的名称。
+
+  在 `scripts` 目录下创建 `tars2php.sh`，并赋予执行权限 `chmod u+x tars2php.sh`：
+
+  ```
+  #!/bin/bash
+
+  cd ../tars/
+
+  php /root/phptars/tars2php.php ./tarsclient.proto.php
+  ```
+
+
   在 `src` 下新建 `conf` 目录，在 `src/conf` 目录下建立 `ENVConf.php`，注意修改tarsregistry的服务所在IP：
 
   ```
@@ -259,34 +332,338 @@
   }
   ```
 
-  运行 `docker exec -it tars_mysql8 bash` 进入容器 **tars_mysql8**，`cd /data/web/src` 进入工作目录。
-  
-  执行 `composer install` 加载依赖包；然后执行 `composer run-script deploy` 对项目进行打包，会在 `src` 目录下生成一个 .tgz 文件。
 
+  在 `src` 目录下新建目录 `servant`，然后执行 `cd scripts && ./tars2php.sh`，可以看到 `src/servant` 目录下面生成一个三级文件夹 `PHPTest/PHPServer/obj`，包含：
 
-  打开Tars平台网页，点击“运维管理” => “模板管理”，拷贝 `tars.tarsphp.default` 的内容，在它的 `<server>` 标签下添加 `protocolName=http`，使用这个内容新建一个模板 `tarsphphttp`：
+    * classes文件夹 - 存放tars中的struct生成的文件
+    * tars文件夹 - 存放tars文件
+    * TestTafServiceServant.php - RPC客户端类文件
+
+    ![DevPHPTest2](https://raw.githubusercontent.com/tangramor/docker-tars/master/docs/images/DevPHPTest2.png)
+
+  修改 `src/controller/IndexController.php`：
 
   ```
-  <tars>
-    <application>
-      ...
-      <client>
-        ...
-      </client>
-      <server>
-        ...
-        protocolName=http
-      </server>
-    </application>
-  </tars>
+  <?php
+  /**
+   * Created by PhpStorm.
+   * User: liangchen
+   * Date: 2018/5/8
+   * Time: 下午2:42.
+   */
+  namespace HttpServer\controller;
+  use HttpServer\component\Controller;
+  use HttpServer\conf\ENVConf;
+  use HttpServer\servant\PHPTest\PHPServer\obj\classes\ComplicatedStruct;
+  use HttpServer\servant\PHPTest\PHPServer\obj\classes\LotofTags;
+  use HttpServer\servant\PHPTest\PHPServer\obj\classes\OutStruct;
+  use HttpServer\servant\PHPTest\PHPServer\obj\classes\SimpleStruct;
+  use HttpServer\servant\PHPTest\PHPServer\obj\TestTafServiceServant;
+  use Tars\client\CommunicatorConfig;
+  
+  class IndexController extends Controller
+  {
+      // curl "172.16.0.161:28887/Index/index" -i
+      public function actionIndex()
+      {
+          $this->cookie('key', 1, 10000000, '/', 'www.github.com');
+          $this->sendRaw('success');
+      }
+      // curl "172.16.0.161:28887/Index/testHeader" -i
+      public function actionTestHeader()
+      {
+          $this->header('test', 1111);
+      }
+      // curl "172.16.0.161:28887/Index/testStatus" -i
+      public function actionTestStatus()
+      {
+          $this->status(401);
+      }
+      // Get请求
+      // curl "172.16.0.161:28887/Index/get?param=1111&c=d&d=e&e=f" -i
+      public function actionGet()
+      {
+          $param = $this->request->data['get']['param'];
+          $this->sendRaw('success:'.$param);
+      }
+      // Post请求
+      // curl -d "user=admin&passwd=12345678"  "172.16.0.161:28887/Index/post1" -i
+      public function actionPost1()
+      {
+          // 对于content-type为application/x-www-form-urlencoded 的form data
+          $admin = $this->request->data['post']['user'];
+          $this->sendRaw('success:'.$admin);
+      }
+      // Post请求
+      //curl -H "Content-Type:application/json" -X POST -d '{"user": "admin", "passwd":"12345678"}' "172.16.0.161:28887/Index/post2" -i
+      public function actionPost2()
+      {
+          // 对于对于content-type为application/json
+          $json = $this->request->data['post'];
+          $admin = json_decode($json, true)['user'];
+          $this->sendRaw('success:'.$admin);
+      }
+      // Get请求
+      // curl -F "image=@profile.jpeg" -F "phone=123456789"  "172.16.0.161:28887/Index/file" -i
+      public function actionFile()
+      {
+          $fileName = $this->request->data['files']['image']['name'];
+          $type = $this->request->data['files']['image']['type'];
+          $tmp_name = $this->request->data['files']['image']['tmp_name'];
+          $size = $this->request->data['files']['image']['size'];
+          $this->sendRaw('success:'.var_export($this->request->data['files']['image'], true));
+      }
+
+      //--------以下调用了TARS PHP TCP服务--------
+
+      // curl "172.16.0.161:28887/Index/testSelf?a=b" -i
+      public function actionTestSelf()
+      {
+          $config = new CommunicatorConfig();
+          $config->setLocator(ENVConf::$locator);
+          $config->setModuleName('PHPTest.PHPHttpServer');
+          $config->setSocketMode(3);
+
+          $servant = new TestTafServiceServant($config);
+          $result = $servant->testSelf();
+
+          $this->sendRaw('result:'.$result);
+      }
+
+      // curl "172.16.0.161:28887/Index/TestProperty?a=b" -i
+      public function actionTestProperty()
+      {
+          $config = new CommunicatorConfig();
+          $config->setLocator(ENVConf::$locator);
+          $config->setModuleName('PHPTest.PHPHttpServer');
+          $config->setSocketMode(ENVConf::$socketMode);
+
+          $servant = new TestTafServiceServant($config);
+          $result = $servant->testProperty();
+
+          $this->sendRaw('result:'.$result);
+      }
+
+      // curl "172.16.0.161:28887/Index/TestLotofTags?a=b" -i
+      public function actionTestLotofTags()
+      {
+          $config = new CommunicatorConfig();
+          $config->setLocator(ENVConf::$locator);
+          $config->setModuleName('PHPTest.PHPHttpServer');
+          $config->setSocketMode(ENVConf::$socketMode);
+
+          $servant = new TestTafServiceServant($config);
+          $tags = new LotofTags();
+          $tags->id = 999;
+          $outTags = new LotofTags();
+
+          $result = $servant->testLofofTags($tags, $outTags);
+
+          $this->sendRaw(json_encode($outTags, JSON_UNESCAPED_UNICODE));
+      }
+
+      // curl "172.16.0.161:28887/Index/TestBasic?a=b" -i
+      public function actionTestBasic()
+      {
+          $config = new CommunicatorConfig();
+          $config->setLocator(ENVConf::$locator);
+          $config->setModuleName('PHPTest.PHPHttpServer');
+          $config->setSocketMode(ENVConf::$socketMode);
+
+          $servant = new TestTafServiceServant($config);
+          $ret = $servant->testBasic(true, 1, '333', $d, $e, $f);
+
+          $this->sendRaw(json_encode([$d, $e, $f, $ret], JSON_UNESCAPED_UNICODE));
+      }
+
+      // curl "172.16.0.161:28887/Index/TestStruct?a=b" -i
+      public function actionTestStruct()
+      {
+          $config = new CommunicatorConfig();
+          $config->setLocator(ENVConf::$locator);
+          $config->setModuleName('PHPTest.PHPHttpServer');
+          $config->setSocketMode(ENVConf::$socketMode);
+
+          $servant = new TestTafServiceServant($config);
+
+          $b = new SimpleStruct();
+          $b->count = 1098;
+
+          $d = new OutStruct();
+
+          $str = $servant->testStruct(100, $b, $d);
+
+          $this->sendRaw(json_encode([$d, $str], JSON_UNESCAPED_UNICODE));
+      }
+
+      // curl "172.16.0.161:28887/Index/TestMap?a=b" -i
+      public function actionTestMap()
+      {
+          $config = new CommunicatorConfig();
+          $config->setLocator(ENVConf::$locator);
+          $config->setModuleName('PHPTest.PHPHttpServer');
+          $config->setSocketMode(ENVConf::$socketMode);
+
+          $servant = new TestTafServiceServant($config);
+
+          $b = new SimpleStruct();
+          $b->count = 1098;
+
+          $m1 = ['a' => 'b'];
+
+          $d = new OutStruct();
+          $result = $servant->testMap(88, $b, $m1, $d, $m2);
+
+          $this->sendRaw('result:'.$result);
+      }
+
+      // curl "172.16.0.161:28887/Index/TestVector?a=b" -i
+      public function actionTestVector()
+      {
+          $config = new CommunicatorConfig();
+          $config->setLocator(ENVConf::$locator);
+          $config->setModuleName('PHPTest.PHPHttpServer');
+          $config->setSocketMode(ENVConf::$socketMode);
+
+          $servant = new TestTafServiceServant($config);
+          $v1 = ['hahaha'];
+
+          $simpleStruct = new SimpleStruct();
+          $simpleStruct->count = 1098;
+          $v2 = [$simpleStruct];
+
+          $result = $servant->testVector(999, $v1, $v2, $v3, $v4);
+
+          $this->sendRaw(json_encode([$v3, $v4], JSON_UNESCAPED_UNICODE));
+      }
+
+      // curl "172.16.0.161:28887/Index/TestReturn?a=b" -i
+      public function actionTestReturn()
+      {
+          $config = new CommunicatorConfig();
+          $config->setLocator(ENVConf::$locator);
+          $config->setModuleName('PHPTest.PHPHttpServer');
+          $config->setSocketMode(ENVConf::$socketMode);
+
+          $servant = new TestTafServiceServant($config);
+          $simpleStruct = $servant->testReturn();
+
+          $this->sendRaw(json_encode($simpleStruct, JSON_UNESCAPED_UNICODE));
+      }
+
+      // curl "172.16.0.161:28887/Index/TestReturn2?a=b" -i
+      public function actionTestReturn2()
+      {
+          $config = new CommunicatorConfig();
+          $config->setLocator(ENVConf::$locator);
+          $config->setModuleName('PHPTest.PHPHttpServer');
+          $config->setSocketMode(ENVConf::$socketMode);
+
+          $servant = new TestTafServiceServant($config);
+          $map = $servant->testReturn2();
+
+          $this->sendRaw(json_encode($map, JSON_UNESCAPED_UNICODE));
+      }
+
+      // curl "172.16.0.161:28887/Index/TestComplicatedStruct?a=b" -i
+      public function actionTestComplicatedStruct()
+      {
+          $config = new CommunicatorConfig();
+          $config->setLocator(ENVConf::$locator);
+          $config->setModuleName('PHPTest.PHPHttpServer');
+          $config->setSocketMode(ENVConf::$socketMode);
+
+          $servant = new TestTafServiceServant($config);
+
+          $cs = new ComplicatedStruct();
+          $cs->str = '111';
+          $b = new SimpleStruct();
+          $b->count = 1098;
+          $cs->mss->pushBack(['a' => $b]);
+          $cs->rs = $b;
+
+          $vcs = [$cs];
+          $ocs = new ComplicatedStruct();
+
+          $result = $servant->testComplicatedStruct($cs, $vcs, $ocs, $ovcs);
+
+          $this->sendRaw('result:'.$result);
+      }
+
+      // curl "172.16.0.161:28887/Index/TestComplicatedMap?a=b" -i
+      public function actionTestComplicatedMap()
+      {
+          $config = new CommunicatorConfig();
+          $config->setLocator(ENVConf::$locator);
+          $config->setModuleName('PHPTest.PHPHttpServer');
+          $config->setSocketMode(ENVConf::$socketMode);
+
+          $servant = new TestTafServiceServant($config);
+
+          $cs = new ComplicatedStruct();
+          $cs->str = '111';
+          $b = new SimpleStruct();
+          $b->count = 1098;
+          $cs->mss->pushBack(['a' => $b]);
+          $cs->rs = $b;
+
+          $mcs = ['test' => $cs];
+          $result = $servant->testComplicatedMap($mcs, $omcs);
+
+          $this->sendRaw(json_encode($omcs, JSON_UNESCAPED_UNICODE));
+      }
+
+      // curl "172.16.0.161:28887/Index/TestEmpty?a=b" -i
+      public function actionTestEmpty()
+      {
+          $config = new CommunicatorConfig();
+          $config->setLocator(ENVConf::$locator);
+          $config->setModuleName('PHPTest.PHPHttpServer');
+          $config->setSocketMode(ENVConf::$socketMode);
+
+          $servant = new TestTafServiceServant($config);
+
+          $d = new OutStruct();
+          $ret = $servant->testEmpty(111, $b1, $in2, $d, $v3, $v4);
+
+          $this->sendRaw(json_encode([$ret], JSON_UNESCAPED_UNICODE));
+      }
+
+      // curl "172.16.0.161:28887/Index/TestConf?a=b" -i
+      public function actionTestConf()
+      {
+          $tarsConf = ENVConf::getTarsConf();
+          $this->sendRaw(json_encode($tarsConf, JSON_UNESCAPED_UNICODE));
+      }
+
+      // curl "172.16.0.161:28887/Index/TestRemoteLog?a=b" -i
+      public function actionTestRemoteLog()
+      {
+          $config = new \Tars\client\CommunicatorConfig();
+          $config->setLocator(ENVConf::$locator);
+          $config->setModuleName('tedtest');
+          $config->setCharsetName('UTF-8');
+
+          $logServant = new \Tars\log\LogServant($config);
+          $result = $logServant->logger('PHPTest', 'PHPHttpServer', 'ted.log', '%Y%m%d', ['hahahahaha']);
+
+          $this->sendRaw(json_encode($result, JSON_UNESCAPED_UNICODE));
+      }
+  }
   ```
 
-  将打好的包发布到Tars平台，记得选择php方式，协议选择**非Tars**协议，模版使用刚刚新建的 `tarsphphttp`。
+
+  进入 `src` 目录执行 `composer run-script deploy` 对项目进行打包，会在 `src` 目录下生成一个新的 .tgz 文件。
+
+  将打好的包发布到Tars平台，因为之前已经发布过一版，所以会产生一个新的版本。
+
+  然后我们可以用 `IndexController.php` 注释里的 curl 请求方式来测试相应的服务（当然要修改IP和端口）。
+
+
+
+3. **使用Kong来实现TARS PHP HTTP服务网关**
+
+  ToDo
+
+
   
-  发布成功后，在系统里执行 `ps -ef` 会发现相关的进程。
-  
-  ![DeployPHPTest3](https://raw.githubusercontent.com/tangramor/docker-tars/master/docs/images/DeployPHPTest3.png)
-
-
-  我们可以使用 `IndexController.php` 注释里的 curl 请求方式来测试相应的服务。
-
