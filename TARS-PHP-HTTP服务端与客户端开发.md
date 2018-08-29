@@ -4,14 +4,25 @@
   我们使用标签为 `php7mysql8` 的 `tangramor/docker-tars` 镜像来进行PHP HTTP协议服务端的开发（假设你用的是Windows）： 
   
   ```
-  docker run --name mysql8 -e MYSQL_ROOT_PASSWORD=password -d -p 3306:3306 -v /c/Users/tangramor/mysql8_data:/var/lib/mysql mysql:8 --sql_mode="" --innodb_use_native_aio=0
+  docker run -d --name mysql8 \
+    -e MYSQL_ROOT_PASSWORD=password -p 3306:3306 \
+    -v /c/Users/tangramor/mysql8_data:/var/lib/mysql \
+    mysql:8 --sql_mode="" --innodb_use_native_aio=0
   
-  docker run -d -it --name tars_mysql8 --link mysql8 --env DBIP=mysql8 --env DBPort=3306 --env DBUser=root --env DBPassword=password -p 8080:8080 -p 80:80 -v /c/Users/tangramor/tars_mysql8_data:/data tangramor/docker-tars:php7mysql8
+  docker run -d -it --name tars_mysql8 \
+    --link mysql8 \
+    --env DBIP=mysql8 \
+    --env DBPort=3306 \
+    --env DBUser=root \
+    --env DBPassword=password \
+    -p 8080:8080 -p 80:80 \
+    -v /c/Users/tangramor/tars_mysql8_data:/data \
+    tangramor/docker-tars:php7mysql8
   ```
   
-  这两个命令分别启动了mysql容器（8.0版）和  `tangramor/docker-tars:php7mysql8` 容器 **tars_mysql8**，并将本地的一个目录 `/c/Users/tangramor/Workspace/tars_mysql8_data` 挂载为容器的 /data 目录，同时它还把 8080 和 80 端口暴露出来了。
+  这两个命令分别启动了mysql容器（8.0版）和  `tangramor/docker-tars:php7mysql8` 容器 **tars_mysql8**，并将本地的一个目录 `/c/Users/tangramor/tars_mysql8_data` 挂载为容器的 /data 目录，同时它还把 8080 和 80 端口暴露出来了。
   
-  我们进入 `/c/Users/tangramor/Workspace/tars_mysql8_data/web` 目录，在其下创建对应的目录结构： `scripts`、`src` 和 `tars`，
+  我们进入 `/c/Users/tangramor/tars_mysql8_data/web` 目录，在其下创建对应的目录结构： `scripts`、`src` 和 `tars`，
   
   ![DevPHPTest1](https://raw.githubusercontent.com/tangramor/docker-tars/master/docs/images/DevPHPTest1.png)
   
@@ -238,7 +249,7 @@
   执行 `composer install` 加载依赖包；然后执行 `composer run-script deploy` 对项目进行打包，会在 `src` 目录下生成一个 .tgz 文件。
 
 
-  打开Tars平台网页，点击“运维管理” => “模板管理”，拷贝 `tars.tarsphp.default` 的内容，在它的 `<server>` 标签下添加 `protocolName=http`，使用这个内容新建一个模板 `tarsphphttp`：
+  打开TARS平台网页，点击“运维管理” => “模板管理”，拷贝 `tars.tarsphp.default` 的内容，在它的 `<server>` 标签下添加 `protocolName=http`，使用这个内容新建一个模板 `tarsphphttp`：
 
   ```
   <tars>
@@ -257,7 +268,7 @@
   ![DeployPHPTest4](https://raw.githubusercontent.com/tangramor/docker-tars/master/docs/images/DeployPHPTest4.png)
 
 
-  将打好的包发布到Tars平台，记得选择php方式，协议选择**非Tars**协议，模版使用刚刚新建的 `tarsphphttp`。
+  将打好的包发布到TARS平台，记得选择php方式，协议选择**非TARS**协议，模版使用刚刚新建的 `tarsphphttp`。
 
   ![DeployPHPTest5](https://raw.githubusercontent.com/tangramor/docker-tars/master/docs/images/DeployPHPTest5.png)
   
@@ -657,7 +668,7 @@
 
   进入 `src` 目录执行 `composer run-script deploy` 对项目进行打包，会在 `src` 目录下生成一个新的 .tgz 文件。
 
-  将打好的包发布到Tars平台，因为之前已经发布过一版，所以会产生一个新的版本。
+  将打好的包发布到TARS平台，因为之前已经发布过一版，所以会产生一个新的版本。
 
   然后我们可以用 `IndexController.php` 注释里的 curl 请求方式来测试相应的服务（当然要修改IP和端口）。
 
@@ -670,10 +681,10 @@
   ```
   # 使用PostgreSQL数据库
   docker run -d --name kong-database \
-           -p 5432:5432 \
-           -e "POSTGRES_USER=kong" \
-           -e "POSTGRES_DB=kong" \
-           postgres:9.6
+    -p 5432:5432 \
+    -e "POSTGRES_USER=kong" \
+    -e "POSTGRES_DB=kong" \
+    postgres:9.6
 
   # 下面的命令运行一次即可，用于创建数据库与初始化数据
   docker run --rm \
@@ -770,4 +781,64 @@
   ```
 
   ![DeployPHPTest7](https://raw.githubusercontent.com/tangramor/docker-tars/master/docs/images/DeployPHPTest7.png)
+
+
+
+4. **使用Kong来实现负载均衡（Load Balance）**
+
+  因为TARS PHP HTTP服务不能利用到TARS的负载均衡能力（非TARS协议，不走TARS的流量处理），所以我们可以利用Kong来实现负载均衡。
+
+  首先，我们添加一个节点容器：
+
+  ```
+  docker run -d -it --name tars_node \
+    -e MASTER=tars_mysql8 --link tars_mysql8 \
+    -v /c/Users/tangramor/tars_node_data:/data \
+    tangramor/tars-node:php7mysql8
+  ```
+
+  上面的命令启动了 `tangramor/tars-node:php7mysql8` 容器 **tars_node**，将本地的一个目录 `/c/Users/tangramor/tars_node_data` 挂载为容器的 /data 目录，指定了主节点（MASTER）为我们之前创建的 `tars_mysql8` 容器并连接了该容器。我们可以 `docker exec -it tars_node bash` 进入容器然后运行 `ip address` 获得该容器IP。
+
+  然后我们进入TARS平台网页，点击“运维管理” => “扩容”，选择我们已经部署的应用，把目标IP设为节点容器 `tars_node` 的IP，预扩容、扩容，这样一个新的节点就接入了。
+
+  ![DeployPHPTest8](https://raw.githubusercontent.com/tangramor/docker-tars/master/docs/images/DeployPHPTest8.png)
+
+  然后回到“服务管理”页面，在新节点上再部署一遍我们的应用代码（不需要上传，直接用已有的版本代码即可），没有问题的话应用就会很快运行在新节点上。
+
+  ![DeployPHPTest9](https://raw.githubusercontent.com/tangramor/docker-tars/master/docs/images/DeployPHPTest9.png)  
+
+  我们可以使用 `IndexController.php` 注释里的 curl 请求方式来测试相应的服务（修改IP和端口为新节点的）。
+
+  确认了服务可用，我们就可以给Kong的服务（Service）添加上游（Upstream）配置了：
+
+  ```
+  curl -i -X POST \
+    --url http://192.168.99.100:8001/upstreams/ \
+    --data "name=tars_mysql8"
+  ```
+
+  这条命令给我们前面定义的服务（Service）`tars-service` 添加了一个upstream，它不是以Service的名称来确定的，而是以Service使用的Host（这里是 `tars_mysql8` ）来定位服务，更多的选项参数可以参考 [Kong的Upstream文档](https://docs.konghq.com/0.14.x/admin-api/#upstream-objects) 。然后我们把我们已经部署了服务的两个节点都加入到这个upstream里，这需要创建两个目标（Target）对象：
+
+  ```
+  curl -i -X POST \
+    --url http://192.168.99.100:8001/upstreams/tars_mysql8/targets \
+    --data "target=tars_mysql8:20002&weight=100"
+
+  curl -i -X POST \
+    --url http://192.168.99.100:8001/upstreams/tars_mysql8/targets \
+    --data "target=tars_node:20002&weight=100"
+  ```
+
+  注意我们用到了容器名，它在Docker网络中就是该容器的Hostname，`Hostname:Port` 就是 `target` 的参数值，`weight` 参数值是负载均衡用来计算负载权重的设置，缺省为 100，取值为 0-1000，如果取 0 就是禁用了该target。
+
+  如果返回没有问题，我们的负载均衡就设置完成了。我们可以使用和之前一样的请求来访问服务，Kong会自动把服务分发到两个节点中的某一个：
+
+  ```
+  curl -i -d "user=admin&passwd=12345678&username=tester" \
+    --url "http://192.168.99.100:8000/post1" \
+    --header 'Host: tars.net' \
+    --header 'apikey: ENTER_KEY_HERE'
+  ```
+
+
 
