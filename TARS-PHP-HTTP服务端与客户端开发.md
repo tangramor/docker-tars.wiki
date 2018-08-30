@@ -679,8 +679,12 @@
   按照 [Kong Docker](https://hub.docker.com/_/kong/) 的说明，启动Kong的容器：
 
   ```
+  # 创建容器网络
+  docker network create kong-net
+
   # 使用PostgreSQL数据库
   docker run -d --name kong-database \
+    --network=kong-net \
     -p 5432:5432 \
     -e "POSTGRES_USER=kong" \
     -e "POSTGRES_DB=kong" \
@@ -688,6 +692,7 @@
 
   # 下面的命令运行一次即可，用于创建数据库与初始化数据
   docker run --rm \
+    --network=kong-net \
     --link kong-database:kong-database \
     -e "KONG_DATABASE=postgres" \
     -e "KONG_PG_HOST=kong-database" \
@@ -696,6 +701,7 @@
 
   # 启动Kong容器
   docker run -d --name kong \
+    --network=kong-net \
     --link kong-database:kong-database \
     -e "KONG_DATABASE=postgres" \
     -e "KONG_CASSANDRA_CONTACT_POINTS=kong-database" \
@@ -841,4 +847,67 @@
   ```
 
 
+5. **使用SuperBenchmark对demo进行性能测试**
 
+  为了了解TARS PHP HTTP服务的性能，我们需要找一个工具来对上面的demo进行性能测试。Apache的压测工具 `ab` 或者 [Web Bench](http://home.tiscali.cz/~cz210552/webbench.html) 是我们常用的命令行工具，不过它们的输出也是字符类型，不够直观，这里我们选用了一个使用 d3.js 实现HTML准实时展示的压测工具 [SuperBenchmarker](https://github.com/aliostad/SuperBenchmarker)。
+
+  在Windows上安装SuperBenchmarker需要通过 [chocolatey](https://chocolatey.org/install) 工具，这个工具类似Linux下的APT或者Mac下的Homebrew等软件管理软件，提供了通过命令行自动安装Windows工具的功能。先安装 `chocolatey`，“以管理员身份运行”命令提示符，然后输入下面的命令：
+
+  ```
+  @"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -InputFormat None -ExecutionPolicy Bypass -Command "iex ((New-Object System.Net.WebClient).DownloadString('https://chocolatey.org/install.ps1'))" && SET "PATH=%PATH%;%ALLUSERSPROFILE%\chocolatey\bin"
+  ```
+
+  根据提示安装好 `chocolatey` 后，我们就可以用它安装 `SuperBenchmarker`：
+
+  ```
+  cinst SuperBenchmarker
+  ```
+
+  一旦安装完成，我们就可以使用 `sb` 这个带着浓浓中二气息的命令来进行压力测试了。因为前面一直用一个POST方法做测试，这里我们为了继续用这个方法，需要创建一个外部文件 `template.txt` 以便SuperBenchmarker引用：
+
+  ```
+  Host: tars.net
+  apikey: ENTER_KEY_HERE
+  Content-Type: application/x-www-form-urlencoded
+
+  user=admin&passwd=12345678&username=tester
+  ```
+
+  注意前面三行是Header参数，它们与最后一行之间一定要有空行，最后一行是POST的Body数据，我们使用的是 `application/x-www-form-urlencoded` 格式，因为要测试的接口（post1）要求这个格式。
+
+  我们先干跑（Dry-run）一下来测试命令请求是否正确：
+
+  ```
+  sb -u "http://192.168.99.100:8000/post1" -d -q -v -h -m POST -t d:\workspace\Docker\template.txt
+  ```
+  ![DeployPHPTest10](https://raw.githubusercontent.com/tangramor/docker-tars/master/docs/images/DeployPHPTest10.png)
+
+  * -d：--dryRun，用于执行一次测试
+  * -q：--onlyRequest，在dry-run模式时只显示请求
+  * -v：--verbose，显示详细信息
+  * -h：--headers，显示请求与响应的头部信息
+  * -m：--method，HTTP请求方式，缺省为GET
+  * -t：--template，请求模版文件的路径
+
+  其它选项可以参考SuperBenchmarker的帮助信息 `sb -h`。
+
+  然后我们再测试一下返回值是否正确（去掉 `-q`）：
+
+  ```
+  sb -u "http://192.168.99.100:8000/post1" -d -v -h -m POST -t d:\workspace\Docker\template.txt
+  ```
+
+  ![DeployPHPTest11](https://raw.githubusercontent.com/tangramor/docker-tars/master/docs/images/DeployPHPTest11.png)
+
+
+  一切正常的话，我们跑100万次请求来看看，并发请求这里我设为50个：
+
+  ```
+  sb -u "http://192.168.99.100:8000/post1" -m POST -t d:\workspace\Docker\template.txt -n 1000000 -c 50
+  ```
+
+  ![DeployPHPTest12](https://raw.githubusercontent.com/tangramor/docker-tars/master/docs/images/DeployPHPTest12.png)
+
+  很直观的结果，我就不解读了~
+
+  
