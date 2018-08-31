@@ -726,10 +726,10 @@
   curl -i -X POST \
     --url http://192.168.99.100:8001/services/ \
     --data 'name=tars-service' \
-    --data 'url=http://tars_mysql8/Index/'
+    --data 'url=http://tars_mysql8:20002/Index/'
   ```
 
-  注意这里 `url` 里使用的 `tars_mysql8` 是我们一开始创建的TARS容器名称；我们把 `/Index/` 路径（Path）也写在 `url` 里面了，这样我们在后面请求服务时就不用再带上这个路径了。如果返回的信息一切正确，我们就可以为这个Service增加访问的路由（Route）：
+  注意这里 `url` 里使用的 `tars_mysql8` 是我们一开始创建的TARS容器名称；我们把 `/Index/` 路径（Path）也写在 `url` 里面了，这样我们在后面请求服务时就不用再带上这个路径了；另外端口也要配置为我们前面部署服务时指定的端口 20002。如果返回的信息一切正确，我们就可以为这个Service增加访问的路由（Route）：
 
   ```
   curl -i -X POST \
@@ -910,4 +910,4 @@
 
   很直观的结果，我就不解读了~
 
-  
+
