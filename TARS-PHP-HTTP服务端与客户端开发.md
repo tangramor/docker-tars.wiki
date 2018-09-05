@@ -716,6 +716,10 @@
     -p 8001:8001 \
     -p 8444:8444 \
     kong
+
+  # 把之前的容器 tars_mysql8 连接到 kong-net 网络
+  # 否则kong无法通过hostname来与 tars_mysql8 建立连接
+  docker network connect kong-net tars_mysql8
   ```
 
   我们可以使用 `curl -i http://192.168.99.100:8001/`(Windows下Docker虚机的IP)或 `curl -i http://localhost:8001/`(Linux or Mac) 来检查Kong服务是否已可使用。注意 `8000`和`8443`是Kong用来接收API访问请求的端口（分别是HTTP和HTTPS协议）；`8001`和`8444` 是Kong的管理API所使用的端口（分别是HTTP和HTTPS协议），这两个端口不应该对外部网络开放。
@@ -798,12 +802,13 @@
 
   ```
   docker run -d -it --name tars_node \
+    --network=kong-net \
     -e MASTER=tars_mysql8 --link tars_mysql8 \
     -v /c/Users/tangramor/tars_node_data:/data \
     tangramor/tars-node:php7mysql8
   ```
 
-  上面的命令启动了 `tangramor/tars-node:php7mysql8` 容器 **tars_node**，将本地的一个目录 `/c/Users/tangramor/tars_node_data` 挂载为容器的 /data 目录，指定了主节点（MASTER）为我们之前创建的 `tars_mysql8` 容器并连接了该容器。我们可以 `docker exec -it tars_node bash` 进入容器然后运行 `ip address` 获得该容器IP。
+  上面的命令启动了 `tangramor/tars-node:php7mysql8` 容器 **tars_node**，连接到自定义的网络 `kong-net`，将本地的一个目录 `/c/Users/tangramor/tars_node_data` 挂载为容器的 /data 目录，指定了主节点（MASTER）为我们之前创建的 `tars_mysql8` 容器并连接了该容器。我们可以 `docker exec -it tars_node bash` 进入容器然后运行 `ip address` 获得该容器IP。
 
   然后我们进入TARS平台网页，点击“运维管理” => “扩容”，选择我们已经部署的应用，把目标IP设为节点容器 `tars_node` 的IP，预扩容、扩容，这样一个新的节点就接入了。
 
