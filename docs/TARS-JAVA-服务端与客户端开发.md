@@ -6,7 +6,7 @@
 docker pull tarscloud/tars:java
 ```
 
-此容器的 JDK 版本为 **10.0.2**，Maven 版本为 **3.5.4**。所以如果你需要更低 JDK 版本的容器，可以基于 https://github.com/TarsDocker/docker-tars/tree/java 的 `Dockerfile` 来修改和构建自己的容器镜像（ `install.sh` 内容也要做相应修改 ）。
+此容器的 JDK 版本为 **10.0.2**，Maven 版本为 **3.5.4**。所以如果你需要更高或更低 JDK 版本的容器，可以基于 https://github.com/TarsDocker/docker-tars/tree/java 的 `Dockerfile` 来修改和构建自己的容器镜像（ `install.sh` 内容也要做相应修改 ）。
 
 执行下面的命令来启动 TARS：
 
