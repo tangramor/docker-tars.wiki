@@ -35,41 +35,45 @@ docker run -d -it --name tars_java \
 mvn archetype:generate -DgroupId=com.tangramor -DartifactId=TestApp -DarchetypeArtifactId=maven-archetype-webapp -DinteractiveMode=false
 ```
 
+![创建项目](./docs/images/TarsJava000.png)
+
+
 可以将 TarsCloud/TarsJava 的[例子代码](https://github.com/TarsCloud/TarsJava/tree/master/examples/quickstart-server)拷贝过来，或者参考“[框架快速入门](https://github.com/TarsCloud/TarsJava/blob/master/docs/tars_java_quickstart.md)”文档。最后运行 `mvn package` 命令生成可以部署的 war 包。
+
 
 然后点击“运维管理”，添加**服务部署**：
 
-![服务部署](./images/TarsJava001.png)
+![服务部署](./docs/images/TarsJava001.png)
 
 
 回到“服务管理”页面，刷新之后，新的部署显示出来：
 
-![服务页面](./images/TarsJava002.png)
+![服务页面](./docs/images/TarsJava002.png)
 
 
 然后点击“发布管理”，选中刚刚添加的部署，点击“发布选中节点”：
 
-![开始发布](./images/TarsJava003.png)
+![开始发布](./docs/images/TarsJava003.png)
 
 
 把我们打包好的 webapp.war 选中，上传，它会生成一个发布版本，
 
-![上传](./images/TarsJava004.png)
+![上传](./docs/images/TarsJava004.png)
 
 
 选中这个版本，点击“发布”按钮：
 
-![发布](./images/TarsJava005.png)
+![发布](./docs/images/TarsJava005.png)
 
 
 等待一会，状态显示发布成功：
 
-![发布](./images/TarsJava006.png)
+![发布](./docs/images/TarsJava006.png)
 
 
 可以看到当前状态变成了 **Active**：
 
-![激活](./images/TarsJava007.png)
+![激活](./docs/images/TarsJava007.png)
 
 
 
