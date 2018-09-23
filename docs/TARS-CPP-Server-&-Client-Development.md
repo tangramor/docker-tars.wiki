@@ -1,13 +1,20 @@
 
 1. **C++ Server Side Development**
 
-    Start docker container with following command. Here we can use image `tangramor/tars-master` or `tangramor/docker-tars`.
+    Start docker container with following command. Here we can use image `tarscloud/tars` or `tangramor/docker-tars`.
     
     ```
-    docker run -d -it --name tars -p 8080:8080 -v /c/Users/tangramor/Workspace/tars_data:/data tangramor/tars-master
+    docker run -d --name mysql \
+        -e MYSQL_ROOT_PASSWORD=password -p 3306:3306 \
+        -v /c/Users/tangramor/mysql_data:/var/lib/mysql \
+        mysql:5.6 --innodb_use_native_aio=0
+    
+    docker run -d -it --name tars -p 3000:3000 \
+        -v /c/Users/tangramor/Workspace/tars_data:/data \
+        tarscloud/tars
     ```
     
-    This command starts `tangramor/tars-master` to container **tars** and mount local folder `/c/Users/tangramor/Workspace/tars_data` as /data folder in the container. It also exposes port 8080.
+    This command starts `tarscloud/tars` to container **tars** and mount local folder `/c/Users/tangramor/Workspace/tars_data` as /data folder in the container. It also exposes port 3000.
     
     We can see that there are 2 new folders, log and tars, created under `/c/Users/tangramor/Workspace/tars_data` in our host OS. Folder log is to store resin log and folder tars contains the log folders of Tars sub systems. In the mean time we can find tgz packages under `/c/Users/tangramor/Workspace/tars_data` which have already been installed in the container.
     

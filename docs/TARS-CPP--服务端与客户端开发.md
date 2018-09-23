@@ -1,10 +1,19 @@
 1. **开发C++服务端**
 
-  首先使用docker命令启动容器，这里我们可以用 `tangramor/tars-master`  或者 `tangramor/docker-tars`：
-  ```
-  docker run -d -it --name tars -p 8080:8080 -v /c/Users/tangramor/Workspace/tars_data:/data tangramor/tars-master
-  ```
-  这个命令启动了 `tangramor/tars-master` 容器 **tars** 并将本地的一个目录 `/c/Users/tangramor/Workspace/tars_data` 挂载为容器的 /data 目录，同时它还把 8080 端口暴露出来了。
+  首先使用docker命令启动容器，这里我们可以用 `tarscloud/tars`  或者 `tangramor/docker-tars`：
+  
+    ```
+    docker run -d --name mysql \
+        -e MYSQL_ROOT_PASSWORD=password -p 3306:3306 \
+        -v /c/Users/tangramor/mysql_data:/var/lib/mysql \
+        mysql:5.6 --innodb_use_native_aio=0
+    
+    docker run -d -it --name tars -p 3000:3000 \
+        -v /c/Users/tangramor/Workspace/tars_data:/data \
+        tarscloud/tars
+    ```
+    
+  这个命令启动了 `tarscloud/tars` 容器 **tars** 并将本地的一个目录 `/c/Users/tangramor/Workspace/tars_data` 挂载为容器的 /data 目录，同时它还把 3000 端口暴露出来了。
   
   然后我们可以在宿主机的 `/c/Users/tangramor/Workspace/tars_data` 目录下看到有两个子目录被创建出来了：log、tars，前者是resin的日志目录，后者里面是Tars各系统进程的日志目录。同时 `/c/Users/tangramor/Workspace/tars_data` 目录下还有各个 Tars 子系统的部署 tgz 包，这些服务已经在镜像里自动安装完毕。
   
