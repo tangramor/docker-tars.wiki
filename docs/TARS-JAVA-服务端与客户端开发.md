@@ -32,8 +32,10 @@ docker run -d -it --name tars_java \
 我们运行 `docker exec -it tars_java bash` 进入TARS容器，`cd /data` 进入工作目录，然后执行下面的命令即可创建一个新的 Maven Web 项目：
 
 ```
-mvn archetype:generate -DgroupId=com.tangramor -DartifactId=TestJava -DarchetypeArtifactId=maven-archetype-webapp -DinteractiveMode=false
+mvn archetype:generate -DgroupId=com.tangramor -DartifactId=TestApp -DarchetypeArtifactId=maven-archetype-webapp -DinteractiveMode=false
 ```
+
+可以将 TarsCloud/TarsJava 的[例子代码](https://github.com/TarsCloud/TarsJava/tree/master/examples/quickstart-server)拷贝过来，或者参考“[框架快速入门](https://github.com/TarsCloud/TarsJava/blob/master/docs/tars_java_quickstart.md)”文档。最后运行 `mvn package` 命令生成可以部署的 war 包。
 
 然后点击“运维管理”，添加**服务部署**：
 
