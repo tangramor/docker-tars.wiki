@@ -2,7 +2,6 @@
 
   首先使用docker命令启动容器，这里我们可以用 `tarscloud/tars`  或者 `tangramor/docker-tars`：
   
-    ```
     docker run -d --name mysql \
         -e MYSQL_ROOT_PASSWORD=password -p 3306:3306 \
         -v /c/Users/tangramor/mysql_data:/var/lib/mysql \
@@ -11,7 +10,6 @@
     docker run -d -it --name tars -p 3000:3000 \
         -v /c/Users/tangramor/Workspace/tars_data:/data \
         tarscloud/tars
-    ```
     
   这个命令启动了 `tarscloud/tars` 容器 **tars** 并将本地的一个目录 `/c/Users/tangramor/Workspace/tars_data` 挂载为容器的 /data 目录，同时它还把 3000 端口暴露出来了。
   
